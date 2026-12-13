@@ -1,0 +1,33 @@
+@model Arbiochem.Commune.Services.CommuneService.LogementFiche
+@{
+    Layout = "_CommuneLayout";
+    ViewData["Title"] = "Fiche logement";
+}
+<a href="/commune#logements">← Retour aux logements</a>
+<section class="commune-card"><h1>Logement @Model.Reference</h1>
+    <p>@Model.Commune → @Model.Fokontany · @Model.Adresse</p>
+    <p>Propriétaire actuel : @(Model.Proprietaire ?? "non renseigné")</p>
+    <p>Coordonnées : @(Model.Latitude?.ToString() ?? "—"), @(Model.Longitude?.ToString() ?? "—")</p>
+    <details><summary>Modifier ce logement</summary>
+        <form method="post" action="/commune/logements/modifier" class="commune-grid commune-grid-2 mt-3">
+            @Html.AntiForgeryToken()
+            <input type="hidden" name="idLogement" value="@Model.Id" />
+            <label>Adresse<input class="form-control" name="adresse" value="@Model.Adresse" /></label>
+            <label>Identifiant propriétaire<input class="form-control" name="idProprietaire" /></label>
+            <label>Latitude<input class="form-control" name="latitude" type="number" step="0.0000001" value="@Model.Latitude" /></label>
+            <label>Longitude<input class="form-control" name="longitude" type="number" step="0.0000001" value="@Model.Longitude" /></label>
+            <label>Description<input class="form-control" name="description" /></label>
+            <button class="btn btn-primary">Enregistrer</button>
+        </form>
+    </details>
+    <h2>Occupants et historique</h2>
+    <table class="table"><thead><tr><th>Personne</th><th>Entrée</th><th>Sortie</th></tr></thead><tbody>
+    @foreach(var x in Model.Occupants){<tr><td><a href="/commune/personnes/@x.IdPersonne">@x.Nom</a></td><td>@x.Entree.ToString("dd/MM/yyyy")</td><td>@(x.Sortie?.ToString("dd/MM/yyyy") ?? "actuel")</td></tr>}
+    </tbody></table>
+    <form method="get"><label>Résidents à la date
+        <input class="form-control" type="date" name="date" value="@(((DateTime)ViewBag.DateReference).ToString("yyyy-MM-dd"))" /></label>
+        <button class="btn btn-outline-primary">Actualiser</button></form>
+    <p>Résidents au @(((DateTime)ViewBag.DateReference).ToString("dd/MM/yyyy")) :
+        @Model.Occupants.Count(x => x.Entree.Date <= ((DateTime)ViewBag.DateReference).Date &&
+            (x.Sortie is null || x.Sortie.Value.Date > ((DateTime)ViewBag.DateReference).Date))</p>
+</section>

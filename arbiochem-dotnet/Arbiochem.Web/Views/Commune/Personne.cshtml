@@ -1,0 +1,28 @@
+@model Arbiochem.Commune.Models.PersonneFiche
+@{
+    Layout = "_CommuneLayout";
+    ViewData["Title"] = "Fiche personne";
+    var actuelle = Model.Residences.FirstOrDefault(x => x.Sortie is null);
+}
+<a href="/commune#population">← Retour à la population</a>
+<section class="commune-card"><h1>@Model.Nom @Model.Prenom</h1>
+    <p>Identifiant @Model.Id · @Model.Sexe · @Model.Situation · CIN : @(Model.Cin ?? "non renseigné")</p>
+    <p>Naissance : @(Model.Naissance?.ToString("dd/MM/yyyy") ?? "non renseignée") · Décès : @(Model.Deces?.ToString("dd/MM/yyyy") ?? "vivant")</p>
+    <nav class="commune-tabs"><a href="#residence">Résidence</a><a href="#famille">Famille</a><a href="#historique">Anciens logements</a><a href="#actes">Actes</a><a href="#mouvements">Déplacements</a></nav>
+</section>
+<section id="residence" class="commune-card"><h2>Résidence actuelle</h2>
+    @if (actuelle is null) { <p>Aucune résidence principale active dans les communes gérées.</p> }
+    else { <p>@actuelle.Commune → @actuelle.Fokontany → @actuelle.Logement depuis le @actuelle.Entree.ToString("dd/MM/yyyy")</p> }
+</section>
+<section id="famille" class="commune-card"><h2>Famille et affiliations</h2>
+    <div class="commune-grid commune-grid-3"><div><h3>Parents</h3>@foreach(var x in Model.Parents){<p><a href="/commune/personnes/@x.Id">@x.Libelle</a></p>}</div>
+        <div><h3>Enfants</h3>@foreach(var x in Model.Enfants){<p><a href="/commune/personnes/@x.Id">@x.Libelle</a></p>}</div>
+        <div><h3>Conjoint actif</h3>@foreach(var x in Model.Conjoints){<p><a href="/commune/personnes/@x.Id">@x.Libelle</a></p>}</div></div>
+    <small>Un lien familial n’implique pas une résidence commune.</small>
+</section>
+<section id="historique" class="commune-card"><h2>Historique des logements</h2>
+    <table class="table"><thead><tr><th>Commune</th><th>Fokontany</th><th>Logement</th><th>Entrée</th><th>Sortie</th><th>Motif</th></tr></thead><tbody>
+    @foreach(var x in Model.Residences){<tr><td>@x.Commune</td><td>@x.Fokontany</td><td>@x.Logement</td><td>@x.Entree.ToString("dd/MM/yyyy")</td><td>@(x.Sortie?.ToString("dd/MM/yyyy") ?? "actuelle")</td><td>@x.Motif</td></tr>}
+    </tbody></table></section>
+<section id="actes" class="commune-card"><h2>Historique administratif</h2>@foreach(var x in Model.Actes){<p>@x</p>}</section>
+<section id="mouvements" class="commune-card"><h2>Déplacements</h2>@foreach(var x in Model.Deplacements){<p>@x</p>}</section>

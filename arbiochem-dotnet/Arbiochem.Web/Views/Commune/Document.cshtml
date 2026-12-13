@@ -1,0 +1,21 @@
+@model Arbiochem.Commune.Services.CommuneService.DocumentInfo
+@{
+    Layout = "_CommuneLayout";
+    ViewData["Title"] = "Document administratif";
+}
+<div class="commune-print-actions"><a href="/commune#actes">Retour</a><button class="btn btn-primary" onclick="window.print()">Imprimer A4</button></div>
+<article class="commune-paper">
+    <div class="text-center"><p>RÉPUBLIQUE DE MADAGASCAR</p><h1>@Model.Commune</h1>
+        <p>Modèle de démonstration académique — non valable comme acte officiel</p></div>
+    <hr /><h2 class="text-center">@Model.Type</h2>
+    <p>Référence de demande : <strong>@Model.Reference</strong></p>
+    <p>Personne concernée : <strong>@Model.Concerne</strong></p>
+    @if(Model.Naissance is not null){<p>Né(e) le @Model.Naissance?.ToString("dd/MM/yyyy") à @Model.LieuNaissance</p>}
+    @if(Model.Pere is not null){<p>Père : @Model.Pere</p>}
+    @if(Model.Mere is not null){<p>Mère : @Model.Mere</p>}
+    @if(Model.Logement is not null){<p>Logement connu : @Model.Logement</p>}
+    <p>Demandeur : @Model.Demandeur</p>
+    <p>Délivré le : @Model.Delivrance?.ToString("dd/MM/yyyy")</p>
+    <p>Montant : @Model.Montant.ToString("N0") Ar · encaissé : @Model.Paye.ToString("N0") Ar</p>
+    <div class="commune-signature">Signature et cachet (démonstration)</div>
+</article>

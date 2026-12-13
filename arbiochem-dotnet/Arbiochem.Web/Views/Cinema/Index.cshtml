@@ -1,0 +1,162 @@
+@model Arbiochem.Web.Controllers.CinemaPage
+@using System.Globalization
+@using System.Text.Json
+@{
+    ViewData["Title"] = "Séances et billetterie";
+    var fr = CultureInfo.GetCultureInfo("fr-FR");
+    var groupes = Model.Places.GroupBy(p => new { p.IdRangee, p.Rangee, p.Ordre }).OrderBy(g => g.Key.Ordre);
+    var reglesJson = JsonSerializer.Serialize(Model.Remises.Select(r => new {
+        source = r.CategorieReservee, cible = r.CategorieRemise,
+        seuil = r.NombrePlace, nombre = r.NombrePlaceRemise, valeur = r.Valeur
+    }));
+}
+<div class="cinema-head"><div><h1>Cinéma</h1><p>Plan de salle, réservation, achat et encaissement</p></div>
+    <a class="btn btn-outline-primary" asp-action="Admin">Films, salles et tarifs</a></div>
+@if (TempData["CinemaMessage"] is string message) { <div class="alert alert-success">@message</div> }
+@if (TempData["CinemaErreur"] is string erreur) { <div class="alert alert-danger">@erreur</div> }
+<section class="cinema-card">
+    <label for="seance" class="form-label fw-bold">Séance</label>
+    <form method="get" asp-action="Index">
+        <select id="seance" name="seance" class="form-select" onchange="this.form.submit()">
+            @foreach (var s in Model.Seances)
+            {
+                <option value="@s.Id" selected="@(Model.Seance?.Id == s.Id)">@s.Film — @s.Salle — @s.Debut.ToString("dddd dd/MM/yyyy HH:mm", fr) — @s.Statut</option>
+            }
+        </select>
+        <noscript><button class="btn btn-primary mt-2">Afficher</button></noscript>
+    </form>
+    @if (Model.Seance is not null)
+    {
+        <div class="cinema-session-info">
+            <div><h2>@Model.Seance.Film</h2>
+                <p>@Model.Seance.Debut.ToString("dddd dd/MM/yyyy HH:mm", fr) · @Model.Seance.Salle</p>
+                @if (Model.Film is not null)
+                { <p>Réalisateur : @Model.Film.Realisateur · Genre : @Model.Film.Genre · Durée : @Model.Film.DureeMinutes min · Classification : @Model.Film.Classification</p> }
+            </div>
+            <div class="cinema-stats"><span><strong>@Model.Seance.BilletsVendus</strong> billet(s) vendu(s)</span>
+                <span><strong>@Model.Seance.TotalVendu.ToString("N0", fr) Ar</strong> total vendu</span></div>
+        </div>
+        @if (Model.Remises.Count > 0)
+        {
+            <div class="cinema-promos">
+                @foreach (var r in Model.Remises)
+                { <span>@r.NombrePlace place(s) @Model.Places.FirstOrDefault(p => p.IdRangee == r.CategorieReservee)?.Rangee → −@r.Valeur % sur @r.NombrePlaceRemise place(s) @Model.Places.FirstOrDefault(p => p.IdRangee == r.CategorieRemise)?.Rangee</span> }
+            </div>
+        }
+    }
+</section>
+@if (Model.Seance is not null)
+{
+    <section class="cinema-card">
+        <form method="post" asp-action="Acheter" id="billetterie">
+            <input type="hidden" name="idSeance" value="@Model.Seance.Id" />
+            <input type="hidden" name="tokenOperation" value="@Guid.NewGuid().ToString("N")" />
+            <div class="cinema-selecteurs">
+                <label>Client<select name="idClient" class="form-select" required><option value="">-- choisir le client --</option>
+                    @foreach (var c in Model.Clients) { <option value="@c.Id">@c.Libelle</option> }</select></label>
+                <label>Caisse (pour l'achat)<select name="idCaisse" class="form-select"><option value="">-- choisir la caisse --</option>
+                    @foreach (var c in Model.Caisses) { <option value="@c.Id">@c.Libelle</option> }</select></label>
+                <label>Mode de paiement (pour l'achat)<select name="idModePaiement" class="form-select"><option value="">-- choisir le mode --</option>
+                    @foreach (var c in Model.ModesPaiement) { <option value="@c.Id">@c.Libelle</option> }</select></label>
+            </div>
+            <p class="text-muted small">Les places réservées ou vendues ne sont pas sélectionnables. Pour acheter une réservation, utilisez sa ligne ci-dessous. La réservation seule ne crée pas de facture.</p>
+            <div class="cinema-ecran">ÉCRAN</div>
+            @foreach (var groupe in groupes)
+            {
+                <div class="cinema-rangee"><strong>Rangée @groupe.Key.Rangee</strong><div class="cinema-places">
+                    @foreach (var place in groupe.OrderBy(p => p.Numero))
+                    {
+                        var statut = place.Statut.ToLowerInvariant();
+                        @if (statut == "disponible")
+                        {
+                            <label class="cinema-place categorie-@groupe.Key.Ordre" title="@place.Code — @place.PrixActuel?.ToString("N0", fr) Ar">
+                                <input type="checkbox" name="places" value="@place.Id" data-rangee="@place.IdRangee" data-numero="@place.Numero" data-prix="@place.PrixActuel?.ToString(CultureInfo.InvariantCulture)" />
+                                <b>@place.Code</b><small>@place.PrixActuel?.ToString("N0", fr) Ar</small>
+                            </label>
+                        }
+                        else
+                        {
+                            <div class="cinema-place @statut" title="@place.Code — @place.Statut">
+                                <b>@place.Code</b><small>@place.PrixApplique?.ToString("N0", fr) Ar</small><small>@place.Statut</small>
+                            </div>
+                        }
+                    }
+                </div></div>
+            }
+            <div class="cinema-legende">Standard : rangées A–B · Confort : C · VIP : D · Orange : réservée · Rouge : vendue · Bleu : sélectionnée</div>
+            <div class="cinema-actions"><strong id="cinema-total">0 place — 0 Ar</strong>
+                <button type="submit" class="btn btn-warning" formaction="/cinema/reserver">Réserver</button>
+                <button type="submit" class="btn btn-success" id="cinema-acheter">Acheter, facturer et encaisser</button>
+            </div>
+        </form>
+    </section>
+}
+<section class="cinema-card" id="reservations"><h2>Réservations</h2>
+    <div class="table-responsive"><table class="table table-sm align-middle"><thead><tr><th>Réservation</th><th>Séance</th><th>Client</th><th>Places</th><th>Montant figé</th><th>État</th><th>Action</th></tr></thead><tbody>
+    @foreach (var r in Model.Reservations)
+    {
+        <tr><td>@r.Id<br /><small>@r.DateReservation.ToString("dd/MM/yyyy HH:mm", fr)</small></td>
+            <td>@r.Film — @r.Salle<br /><small>@r.Debut.ToString("dddd dd/MM/yyyy HH:mm", fr)</small></td>
+            <td>@r.Client</td><td>@r.Places</td><td>@r.MontantReserve.ToString("N0", fr) Ar</td><td>@r.Statut</td>
+            <td>@if (r.Statut == "ACTIVE")
+                {
+                    <form method="post" asp-action="AcheterReservation" class="cinema-inline-form">
+                        <input type="hidden" name="idReservation" value="@r.Id" /><input type="hidden" name="idSeance" value="@r.IdSeance" />
+                        <input type="hidden" name="tokenOperation" value="@Guid.NewGuid().ToString("N")" />
+                        <select name="idCaisse" class="form-select form-select-sm" required><option value="">Caisse</option>@foreach (var c in Model.Caisses) { <option value="@c.Id">@c.Libelle</option> }</select>
+                        <select name="idModePaiement" class="form-select form-select-sm" required><option value="">Mode</option>@foreach (var c in Model.ModesPaiement) { <option value="@c.Id">@c.Libelle</option> }</select>
+                        <button class="btn btn-success btn-sm">Valider et encaisser</button>
+                    </form>
+                    <form method="post" asp-action="AnnulerReservation" onsubmit="return confirm('Annuler cette réservation ?')">
+                        <input type="hidden" name="idReservation" value="@r.Id" /><input type="hidden" name="idSeance" value="@r.IdSeance" />
+                        <button class="btn btn-outline-danger btn-sm">Annuler</button>
+                    </form>
+                }</td></tr>
+    }
+    </tbody></table></div>
+</section>
+<section class="cinema-card"><h2>Achats, factures et caisse</h2>
+    <div class="table-responsive"><table class="table table-sm align-middle"><thead><tr><th>Achat</th><th>Film et client</th><th>Places</th><th>Facture</th><th>Montant</th><th>Payé</th><th>Reste</th><th>Mouvement caisse</th></tr></thead><tbody>
+    @foreach (var a in Model.Achats)
+    {
+        <tr><td>@a.Id</td><td>@a.Film<br /><small>@a.Client</small></td><td>@a.Places</td><td>@a.IdVente</td>
+            <td>@a.Montant.ToString("N0", fr) Ar</td><td>@a.Paye.ToString("N0", fr) Ar</td>
+            <td>@a.Reste.ToString("N0", fr) Ar</td><td>@a.IdMvtCaisse</td></tr>
+    }
+    </tbody></table></div>
+</section>
+<script>
+(() => {
+    const regles = @Html.Raw(reglesJson);
+    const cases = [...document.querySelectorAll('#billetterie input[name="places"]')];
+    const total = document.getElementById('cinema-total');
+    const bouton = document.getElementById('cinema-acheter');
+    function actualiser() {
+        const selection = cases.filter(c => c.checked);
+        const prix = new Map(selection.map(c => [c.value, Number(c.dataset.prix || 0)]));
+        const deja = new Set();
+        for (const regle of [...regles].sort((a,b) => b.valeur - a.valeur)) {
+            const sources = selection.filter(c => c.dataset.rangee === regle.source).length;
+            const nombre = Math.floor(sources / regle.seuil) * regle.nombre;
+            selection.filter(c => c.dataset.rangee === regle.cible && !deja.has(c.value))
+                .sort((a,b) => Number(a.dataset.numero) - Number(b.dataset.numero)).slice(0, nombre)
+                .forEach(c => { prix.set(c.value, Math.round(prix.get(c.value) * (100-regle.valeur))/100); deja.add(c.value); });
+        }
+        const somme = [...prix.values()].reduce((a,b) => a+b,0);
+        if (total) total.textContent = `${selection.length} place(s) — ${somme.toLocaleString('fr-FR')} Ar`;
+        if (bouton) bouton.disabled = selection.length === 0;
+        selection.forEach(c => c.closest('.cinema-place')?.classList.add('selectionnee'));
+        cases.filter(c => !c.checked).forEach(c => c.closest('.cinema-place')?.classList.remove('selectionnee'));
+    }
+    cases.forEach(c => c.addEventListener('change', actualiser)); actualiser();
+    document.getElementById('billetterie')?.addEventListener('submit', e => {
+        if (!cases.some(c => c.checked)) { e.preventDefault(); alert('Sélectionnez au moins une place.'); return; }
+        if (e.submitter?.id === 'cinema-acheter') {
+            const f = e.currentTarget;
+            if (!f.elements.namedItem('idCaisse').value || !f.elements.namedItem('idModePaiement').value) {
+                e.preventDefault(); alert('Choisissez la caisse et le mode de paiement.');
+            }
+        }
+    });
+})();
+</script>

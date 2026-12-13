@@ -1,0 +1,8 @@
+<Solution>
+  <Project Path="APJ.Core/APJ.Core.csproj" />
+  <Project Path="APJ.Core2/APJ.Core2.csproj" />
+  <Project Path="Arbiochem.Cinema/Arbiochem.Cinema.csproj" />
+  <Project Path="Arbiochem.Commune/Arbiochem.Commune.csproj" />
+  <Project Path="Arbiochem.Tests/Arbiochem.Tests.csproj" />
+  <Project Path="Arbiochem.Web/Arbiochem.Web.csproj" />
+</Solution>

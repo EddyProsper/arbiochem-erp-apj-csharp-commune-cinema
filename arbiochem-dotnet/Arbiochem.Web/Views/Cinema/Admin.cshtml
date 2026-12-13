@@ -1,0 +1,125 @@
+@model Arbiochem.Web.Controllers.CinemaAdminPage
+@using System.Globalization
+@{
+    ViewData["Title"] = "Administration du cinéma";
+    var fr = CultureInfo.GetCultureInfo("fr-FR");
+}
+<div class="cinema-head"><h1>Administration du cinéma</h1>
+    <a class="btn btn-outline-primary" asp-action="Index">Séances et billetterie</a></div>
+@if (TempData["CinemaMessage"] is string message) { <div class="alert alert-success">@message</div> }
+@if (TempData["CinemaErreur"] is string erreur) { <div class="alert alert-danger">@erreur</div> }
+<div class="cinema-admin-grid">
+    <form class="cinema-card" method="post" asp-action="CreerFilm">
+        <h2>Créer un film</h2>
+        <label>Titre<input class="form-control" name="titre" required maxlength="200" /></label>
+        <label>Durée (minutes)<input class="form-control" type="number" name="dureeMinutes" min="1" required /></label>
+        <label>Réalisateur<input class="form-control" name="realisateur" /></label>
+        <div class="cinema-admin-two"><label>Genre<input class="form-control" name="genre" /></label>
+            <label>Classification<input class="form-control" name="classification" placeholder="Tous publics, -12..." /></label></div>
+        <label>Description<textarea class="form-control" name="description"></textarea></label>
+        <button class="btn btn-primary">Créer le film</button>
+    </form>
+    <form class="cinema-card" method="post" asp-action="CreerSalle">
+        <h2>Créer une salle</h2>
+        <label>Nom<input class="form-control" name="nom" required maxlength="120" /></label>
+        <p class="text-muted small">Les rangées A, B, C… et les places sont créées automatiquement.</p>
+        <div class="cinema-presets">
+            <button type="button" data-r="3" data-p="5">Démo · 15 places</button>
+            <button type="button" data-r="8" data-p="10">Petite · 80 places</button>
+            <button type="button" data-r="10" data-p="12">Standard · 120 places</button>
+            <button type="button" data-r="12" data-p="14">Grande · 168 places</button>
+        </div>
+        <div class="cinema-admin-two"><label>Nombre de rangées<input class="form-control" type="number" name="nombreRangees" min="1" max="26" value="10" required /></label>
+            <label>Places par rangée<input class="form-control" type="number" name="placesParRangee" min="1" max="30" value="12" required /></label></div>
+        <p id="cinema-capacite" class="text-muted small">Capacité : 120 places.</p>
+        <button class="btn btn-primary">Créer la salle et ses places</button>
+    </form>
+    <form class="cinema-card" method="post" asp-action="CreerSeance">
+        <h2>Programmer une séance</h2>
+        <label>Film<select class="form-select" name="idFilm" required><option value="">-- choisir --</option>
+            @foreach (var f in Model.Films) { <option value="@f.Id">@f.Libelle</option> }</select></label>
+        <label>Salle<select class="form-select" name="idSalle" required><option value="">-- choisir --</option>
+            @foreach (var s in Model.Salles) { <option value="@s.Id">@s.Libelle</option> }</select></label>
+        <label>Date et heure de début<input class="form-control" type="datetime-local" name="debut" required /></label>
+        <button class="btn btn-primary">Programmer sans chevauchement</button>
+    </form>
+    <section class="cinema-card">
+        <h2>Tarifs et remises par rangée</h2>
+        <form method="get" asp-action="Admin" class="cinema-admin-context">
+            <label>Film<select class="form-select" name="film" onchange="this.form.submit()">
+                @foreach (var f in Model.Films) { <option value="@f.Id" selected="@(f.Id == Model.FilmChoisi)">@f.Libelle</option> }</select></label>
+            <label>Salle<select class="form-select" name="salle" onchange="this.form.submit()">
+                @foreach (var s in Model.Salles) { <option value="@s.Id" selected="@(s.Id == Model.SalleChoisie)">@s.Libelle</option> }</select></label>
+            <label>Date d'effet<input class="form-control" type="datetime-local" name="dateEffet" value="@Model.DateEffet.ToString("yyyy-MM-ddTHH:mm")" /></label>
+            <button class="btn btn-outline-primary">Afficher</button>
+        </form>
+        @if (Model.FilmChoisi is not null && Model.SalleChoisie is not null && Model.Rangees.Count > 0)
+        {
+            <form method="post" asp-action="Tarifs">
+                <input type="hidden" name="idFilm" value="@Model.FilmChoisi" />
+                <input type="hidden" name="idSalle" value="@Model.SalleChoisie" />
+                <label>Date d'effet des nouveaux prix<input class="form-control" type="datetime-local" name="dateEffet" value="@Model.DateEffet.ToString("yyyy-MM-ddTHH:mm")" required /></label>
+                <div class="table-responsive"><table class="table table-sm"><thead><tr><th>Rangée</th><th>Prix en Ariary</th></tr></thead><tbody>
+                @foreach (var r in Model.Rangees)
+                {
+                    <tr><td>@r.Code</td><td><input class="form-control" type="number" min="0" step="0.01" name="prix_@r.Id"
+                        value="@(Model.Tarifs.TryGetValue(r.Id, out var prix) ? prix.ToString(CultureInfo.InvariantCulture) : "")" required /></td></tr>
+                }
+                </tbody></table></div>
+                <button class="btn btn-primary">Enregistrer tous les tarifs</button>
+            </form>
+            <hr />
+            <form method="post" asp-action="Remises">
+                <input type="hidden" name="idSalle" value="@Model.SalleChoisie" />
+                <p class="text-muted small">Pour chaque rangée source, définissez le seuil et la rangée bénéficiant de la remise. Laissez la cible vide pour aucune règle.</p>
+                <div class="table-responsive"><table class="table table-sm"><thead><tr><th>Rangée réservée</th><th>Nombre requis</th><th>Rangée remisée</th><th>Places remisées</th><th>Remise %</th></tr></thead><tbody>
+                @foreach (var r in Model.Rangees)
+                {
+                    var regle = Model.Remises.FirstOrDefault(x => x.CategorieReservee == r.Id);
+                    <tr><td>@r.Code</td>
+                        <td><input class="form-control" type="number" min="1" name="seuil_@r.Id" value="@(regle?.NombrePlace ?? 1)" /></td>
+                        <td><select class="form-select" name="cible_@r.Id"><option value="">Aucune</option>
+                            @foreach (var cible in Model.Rangees.Where(x => x.Id != r.Id))
+                            { <option value="@cible.Id" selected="@(regle?.CategorieRemise == cible.Id)">@cible.Code</option> }
+                        </select></td>
+                        <td><input class="form-control" type="number" min="1" name="nombre_@r.Id" value="@(regle?.NombrePlaceRemise ?? 1)" /></td>
+                        <td><input class="form-control" type="number" min="0" max="100" step="0.01" name="valeur_@r.Id" value="@(regle?.Valeur.ToString(CultureInfo.InvariantCulture) ?? "50")" /></td></tr>
+                }
+                </tbody></table></div>
+                <button class="btn btn-primary">Enregistrer toutes les remises</button>
+            </form>
+        }
+    </section>
+</div>
+<section class="cinema-card"><h2>Séances programmées</h2><div class="table-responsive"><table class="table table-sm"><thead><tr><th>Film</th><th>Salle</th><th>Début</th><th>Fin</th><th>État</th><th>Action</th></tr></thead><tbody>
+@foreach (var s in Model.Seances)
+{
+    <tr><td>@s.Film</td><td>@s.Salle</td><td>@s.Debut.ToString("dddd dd/MM/yyyy HH:mm", fr)</td><td>@s.Fin.ToString("dd/MM/yyyy HH:mm", fr)</td><td>@s.Statut</td>
+        <td>@if (s.Statut == "PROGRAMMEE") { <form method="post" asp-action="AnnulerSeance" onsubmit="return confirm('Annuler cette séance ?')"><input type="hidden" name="idSeance" value="@s.Id" /><button class="btn btn-outline-danger btn-sm">Annuler</button></form> }</td></tr>
+}
+</tbody></table></div></section>
+<section class="cinema-card"><h2>Salles</h2><div class="table-responsive"><table class="table table-sm"><thead><tr><th>Nom</th><th>Action</th></tr></thead><tbody>
+@foreach (var s in Model.Salles)
+{ <tr><td>@s.Libelle</td><td><form method="post" asp-action="RetirerSalle" onsubmit="return confirm('Retirer cette salle ? Les séances ou ventes liées peuvent bloquer cette action.')"><input type="hidden" name="idSalle" value="@s.Id" /><button class="btn btn-outline-danger btn-sm">Retirer</button></form></td></tr> }
+</tbody></table></div></section>
+<section class="cinema-card cinema-danger"><h2>Réinitialiser les opérations cinéma de test</h2>
+    <p>Supprime physiquement les réservations, billets, achats, factures, paiements et écritures cinéma uniquement. Films, salles, tarifs et séances sont conservés. Refus si un paiement ou lettrage externe est lié.</p>
+    <form method="post" asp-action="Reinitialiser" onsubmit="return confirm('Supprimer définitivement toutes les opérations cinéma ?')">
+        <label>Saisir REINITIALISER CINEMA<input class="form-control" name="confirmation" required autocomplete="off" /></label>
+        <button class="btn btn-danger">Réinitialiser les opérations cinéma</button>
+    </form>
+</section>
+<script>
+(() => {
+    const form = document.querySelector('form[action$="/admin/salle"]');
+    if (!form) return;
+    const lignes = form.elements.namedItem('nombreRangees');
+    const places = form.elements.namedItem('placesParRangee');
+    const capacite = document.getElementById('cinema-capacite');
+    const actualiser = () => capacite.textContent = `Capacité : ${(Number(lignes.value)||0)*(Number(places.value)||0)} places.`;
+    form.querySelectorAll('[data-r]').forEach(b => b.addEventListener('click', () => {
+        lignes.value = b.dataset.r; places.value = b.dataset.p; actualiser();
+    }));
+    lignes.addEventListener('input', actualiser); places.addEventListener('input', actualiser);
+})();
+</script>

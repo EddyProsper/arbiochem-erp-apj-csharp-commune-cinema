@@ -1,0 +1,31 @@
+# Credentials and local data
+**/apj.properties
+arbiochem-ejb/src/java/project.properties
+**/.env
+**/.env.*
+database-baseline/
+google-adk/
+codebar-generator/
+tests/
+tmp/
+
+# Build output
+build-file/
+**/bin/
+**/obj/
+**/target/
+*.class
+*.war
+*.ear
+*.log
+
+# Local IDE and machine state
+.idea/
+.vs/
+.vscode/
+*.iml
+*.user
+*.suo
+*.pdb
+utiliser-base-entrainement.ps1
+reinitialiser-base-entrainement.ps1

@@ -1,0 +1,250 @@
+@model Arbiochem.Web.Controllers.CommunePage
+@using System.Globalization
+@using APJ.Core2.Affichage
+@using Arbiochem.Commune.Models
+@{
+    Layout = "_CommuneLayout";
+    ViewData["Title"] = "Tableau de bord communal";
+    var fr = CultureInfo.GetCultureInfo("fr-FR");
+    var pageCommune = new PageInsert<Commune>();
+    pageCommune.GetFormu().GetChamp("Nom").SetLibelle("Nom de la commune");
+    pageCommune.GetFormu().GetChamp("Description").SetLibelle("Description");
+    var pagePersonne = new PageInsert<Personne>();
+    pagePersonne.GetFormu().GetChamp("Nom").SetLibelle("Nom de famille");
+    pagePersonne.GetFormu().GetChamp("Prenom").SetLibelle("Prénom");
+    pagePersonne.GetFormu().GetChamp("Cin").SetLibelle("CIN si disponible");
+    var pageLogement = new PageInsert<Logement>();
+    pageLogement.GetFormu().GetChamp("Reference").SetLibelle("Référence du logement");
+    pageLogement.GetFormu().GetChamp("Adresse").SetLibelle("Adresse");
+}
+<div class="commune-heading"><div><h1>Commune</h1><p>Territoire, population, état civil, actes et recettes</p></div>
+    <a class="btn btn-outline-primary" href="/commune/carte?commune=@Model.CommuneChoisie">Voir la carte</a></div>
+@if (TempData["CommuneMessage"] is string ok) { <div class="alert alert-success">@ok</div> }
+@if (TempData["CommuneErreur"] is string erreur) { <div class="alert alert-danger">@erreur</div> }
+
+<section id="tableau" class="commune-card">
+    <h2>Tableau de bord</h2>
+    <form method="get" class="commune-grid commune-grid-5">
+        <label>Commune<select class="form-select" name="commune" required>
+            @foreach (var x in Model.Communes) { <option value="@x.Id" selected="@(x.Id == Model.CommuneChoisie)">@x.Libelle</option> }
+        </select></label>
+        <label>Date de référence<input class="form-control" type="date" name="date" value="@Model.Date.ToString("yyyy-MM-dd")" /></label>
+        <label>Début<input class="form-control" type="date" name="debut" value="@Model.Debut.ToString("yyyy-MM-dd")" /></label>
+        <label>Fin<input class="form-control" type="date" name="fin" value="@Model.Fin.ToString("yyyy-MM-dd")" /></label>
+        <button class="btn btn-primary align-self-end">Actualiser</button>
+    </form>
+    @if (Model.Tableau is { } t)
+    {
+        <div class="commune-stats">
+            <div><b>@t.Population</b><span>Habitants au @t.DateReference.ToString("dd/MM/yyyy")</span></div>
+            <div><b>@t.Hommes / @t.Femmes</b><span>Hommes / femmes</span></div>
+            <div><b>@t.Fokontany / @t.Logements</b><span>Fokontany / logements</span></div>
+            <div><b>@((t.RecettesActes + t.RecettesImpot).ToString("N0",fr)) Ar</b><span>Recettes encaissées</span></div>
+        </div>
+        <div class="commune-grid commune-grid-2">
+            <div><h3>Population par fokontany</h3>
+                <table class="table table-sm"><thead><tr><th>Fokontany</th><th>Total</th><th>H</th><th>F</th></tr></thead><tbody>
+                @foreach (var x in t.ParFokontany) { <tr><td>@x.Fokontany</td><td>@x.Population</td><td>@x.Hommes</td><td>@x.Femmes</td></tr> }
+                </tbody></table></div>
+            <div><h3>Événements et finances sur la période</h3>
+                <p>Naissances @t.Naissances · décès @t.Deces · mariages @t.Mariages · divorces @t.Divorces</p>
+                <p>Arrivées @t.Arrivees · départs @t.Departs</p>
+                <p>Actes encaissés @t.RecettesActes.ToString("N0",fr) Ar · hetra trano @t.RecettesImpot.ToString("N0",fr) Ar</p>
+                <small>Les factures non réglées ne sont pas comptées dans ces recettes.</small>
+            </div>
+        </div>
+    }
+</section>
+
+<section id="territoire" class="commune-card"><h2>Communes et fokontany</h2>
+    <div class="commune-grid commune-grid-2">
+        <form method="post" asp-action="CreerCommune"><h3>Créer une commune</h3>
+            <label>@pageCommune.GetFormu().GetChamp("Nom").Libelle<input class="form-control" name="nom" required /></label>
+            <label>@pageCommune.GetFormu().GetChamp("Description").Libelle<input class="form-control" name="description" /></label>
+            <label>Informations administratives<input class="form-control" name="informations" /></label>
+            <button class="btn btn-primary">Enregistrer</button></form>
+        <form method="post" asp-action="CreerFokontany"><h3>Créer un fokontany</h3>
+            <label>Commune<select class="form-select" name="idCommune" required>@foreach(var x in Model.Communes){<option value="@x.Id">@x.Libelle</option>}</select></label>
+            <label>Nom<input class="form-control" name="nom" required /></label>
+            <button class="btn btn-primary">Enregistrer</button></form>
+    </div>
+</section>
+
+<section id="logements" class="commune-card"><h2>Logements</h2>
+    <div class="commune-grid commune-grid-2">
+        <form method="post" asp-action="CreerLogement" id="form-logement"><h3>Créer un logement</h3>
+            <label>@pageLogement.GetFormu().GetChamp("Reference").Libelle<input class="form-control" name="reference" required /></label>
+            <label>Fokontany<select class="form-select" name="idFokontany" required>@foreach(var x in Model.Fokontany){<option value="@x.Id">@x.Libelle</option>}</select></label>
+            <label>@pageLogement.GetFormu().GetChamp("Adresse").Libelle<input class="form-control" name="adresse" /></label>
+            <label>Propriétaire (peut résider ailleurs)<select class="form-select" name="idProprietaire"><option value="">Aucun</option>@foreach(var x in Model.Personnes){<option value="@x.Id">@x.Libelle</option>}</select></label>
+            <div class="commune-grid commune-grid-2"><label>Latitude<input class="form-control" name="latitude" type="number" min="-90" max="90" step="0.0000001" /></label>
+                <label>Longitude<input class="form-control" name="longitude" type="number" min="-180" max="180" step="0.0000001" /></label></div>
+            <label>Description<input class="form-control" name="description" /></label>
+            <button class="btn btn-primary">Créer le logement</button>
+        </form>
+        <div><h3>Repères</h3><p>Cliquer sur la carte pour remplir latitude et longitude ; la saisie manuelle reste possible.</p>
+            <div id="carte-saisie" class="commune-map"></div>
+            <h3>Fiches</h3><div class="commune-links">@foreach(var x in Model.Logements){<a href="/commune/logements/@x.Id">@x.Libelle</a>}</div>
+        </div>
+    </div>
+</section>
+
+<section id="population" class="commune-card"><h2>Population et affiliations</h2>
+    <div class="commune-grid commune-grid-2">
+        <form method="post" asp-action="CreerPersonne"><h3>Enregistrer une personne</h3>
+            <div class="commune-grid commune-grid-2"><label>@pagePersonne.GetFormu().GetChamp("Nom").Libelle<input class="form-control" name="nom" required /></label><label>@pagePersonne.GetFormu().GetChamp("Prenom").Libelle<input class="form-control" name="prenom" /></label></div>
+            <label>Sexe<select class="form-select" name="sexe"><option value="M">Homme</option><option value="F">Femme</option></select></label>
+            <label>Date de naissance<input class="form-control" name="dateNaissance" type="date" /></label>
+            <label>Lieu de naissance<input class="form-control" name="lieuNaissance" /></label>
+            <label>@pagePersonne.GetFormu().GetChamp("Cin").Libelle<input class="form-control" name="cin" /></label>
+            <label>Contact<input class="form-control" name="contact" /></label>
+            <p class="text-muted small">Une personne peut être créée sans résidence dans cette commune.</p>
+            <button class="btn btn-primary">Créer la fiche</button></form>
+        <div><h3>Fiches des personnes</h3><div class="commune-links">@foreach(var x in Model.Personnes){<a href="/commune/personnes/@x.Id">@x.Libelle</a>}</div></div>
+    </div>
+</section>
+
+<section id="deplacements" class="commune-card"><h2>Déplacement — Fitran’olo</h2>
+    <form method="post" asp-action="Deplacer" class="commune-grid commune-grid-3">
+        <label>Personne<select class="form-select" name="idPersonne" required>@foreach(var x in Model.Personnes){<option value="@x.Id">@x.Libelle</option>}</select></label>
+        <label>Nouveau logement<select class="form-select" name="nouveauLogement"><option value="">Aucun : départ extérieur</option>@foreach(var x in Model.Logements){<option value="@x.Id">@x.Libelle</option>}</select></label>
+        <label>Date effective<input class="form-control" type="date" name="dateEffective" value="@Model.Date.ToString("yyyy-MM-dd")" required /></label>
+        <label>Commune d’origine si arrivée<input class="form-control" name="communeOrigine" /></label>
+        <label>Commune de destination si départ<input class="form-control" name="communeDestination" /></label>
+        <label>Motif<input class="form-control" name="motif" /></label>
+        <button class="btn btn-primary">Enregistrer le mouvement</button>
+    </form>
+</section>
+
+<section id="naissances" class="commune-card"><h2>Nouveau-nés</h2>
+    <div class="commune-grid commune-grid-2">
+        <form method="post" asp-action="PreparerNaissance"><h3>1. Préparer la déclaration</h3>
+            <div class="commune-grid commune-grid-2"><label>Nom<input class="form-control" name="nom" required /></label><label>Prénom<input class="form-control" name="prenom" /></label></div>
+            <label>Sexe<select class="form-select" name="sexe"><option value="M">Garçon</option><option value="F">Fille</option></select></label>
+            <label>Date prévue ou réelle<input class="form-control" type="date" name="datePrevue" /></label>
+            <label>Père<select class="form-select" name="idPere"><option value="">Non renseigné</option>@foreach(var x in Model.Personnes){<option value="@x.Id">@x.Libelle</option>}</select></label>
+            <label>Mère<select class="form-select" name="idMere"><option value="">Non renseignée</option>@foreach(var x in Model.Personnes){<option value="@x.Id">@x.Libelle</option>}</select></label>
+            <label>Logement prévu<select class="form-select" name="idLogement"><option value="">À choisir ensuite</option>@foreach(var x in Model.Logements){<option value="@x.Id">@x.Libelle</option>}</select></label>
+            <button class="btn btn-primary">Préparer sans compter dans la population</button></form>
+        <form method="post" asp-action="ConfirmerNaissance"><h3>2. Confirmer la naissance</h3>
+            <label>Déclaration<select class="form-select" name="idDeclaration" required>@foreach(var x in Model.Declarations){<option value="@x.Id">@x.Libelle</option>}</select></label>
+            <label>Date réelle<input class="form-control" type="date" name="dateNaissance" required /></label>
+            <label>Lieu réel<input class="form-control" name="lieu" required /></label>
+            <label>Référence d’acte<input class="form-control" name="referenceActe" required /></label>
+            <label>Logement si non prévu<select class="form-select" name="idLogement"><option value="">Conserver celui de la déclaration</option>@foreach(var x in Model.Logements){<option value="@x.Id">@x.Libelle</option>}</select></label>
+            <button class="btn btn-success">Créer l’enfant, la filiation et l’acte</button></form>
+    </div>
+</section>
+
+<section id="mariages" class="commune-card"><h2>Mariages et divorces</h2>
+    <div class="commune-grid commune-grid-2">
+        <form method="post" asp-action="Marier"><h3>Enregistrer un mariage</h3>
+            <label>Époux 1<select class="form-select" name="idPersonne1" required>@foreach(var x in Model.Personnes){<option value="@x.Id">@x.Libelle</option>}</select></label>
+            <label>Époux 2<select class="form-select" name="idPersonne2" required>@foreach(var x in Model.Personnes){<option value="@x.Id">@x.Libelle</option>}</select></label>
+            <label>Date<input class="form-control" type="date" name="dateMariage" required /></label>
+            <label>Lieu<input class="form-control" name="lieu" required /></label>
+            <label>Commune de rattachement<select class="form-select" name="idCommune">@foreach(var x in Model.Communes){<option value="@x.Id">@x.Libelle</option>}</select></label>
+            <label><input class="form-check-input" type="checkbox" name="mariageLocal" value="true" checked /> Célébration locale</label>
+            <label>Commune de célébration extérieure<input class="form-control" name="communeExterieure" /></label>
+            <label>Référence extérieure éventuelle<input class="form-control" name="referenceExterieure" /></label>
+            <label><input class="form-check-input" type="checkbox" name="habiterEnsemble" value="true" /> Habiter ensemble</label>
+            <label>Logement commun (si choisi)<select class="form-select" name="logementCommun"><option value="">Proposer celui d’un époux résident</option>@foreach(var x in Model.Logements){<option value="@x.Id">@x.Libelle</option>}</select></label>
+            <button class="btn btn-primary">Enregistrer</button></form>
+        <form method="post" asp-action="Divorcer"><h3>Enregistrer un divorce</h3>
+            <label>Mariage actif<select class="form-select" name="idMariage" required>@foreach(var x in Model.Mariages){<option value="@x.Id">@x.Libelle</option>}</select></label>
+            <label>Date du divorce<input class="form-control" type="date" name="dateDivorce" required /></label>
+            <label>Référence d’acte<input class="form-control" name="referenceActe" /></label>
+            <button class="btn btn-outline-primary">Conserver l’historique et terminer le lien</button></form>
+    </div>
+</section>
+
+<section id="etat-civil" class="commune-card"><h2>Décès</h2>
+    <form method="post" asp-action="Deceder" class="commune-grid commune-grid-4">
+        <label>Personne<select class="form-select" name="idPersonne" required>@foreach(var x in Model.Personnes){<option value="@x.Id">@x.Libelle</option>}</select></label>
+        <label>Date<input class="form-control" type="date" name="dateDeces" required /></label>
+        <label>Lieu<input class="form-control" name="lieu" required /></label>
+        <label>Référence d’acte<input class="form-control" name="referenceActe" required /></label>
+        <button class="btn btn-outline-danger">Enregistrer le décès</button>
+    </form>
+</section>
+
+<section id="actes" class="commune-card"><h2>Demandes d’actes et tarifs</h2>
+    <div class="commune-grid commune-grid-2">
+        <form method="post" asp-action="CreerTypeActe"><h3>Configurer un type</h3>
+            <label>Désignation<input class="form-control" name="designation" required /></label>
+            <label>Description<input class="form-control" name="description" /></label>
+            <label>Tarif Ar<input class="form-control" type="number" min="0" step="0.01" name="tarif" required /></label>
+            <button class="btn btn-primary">Enregistrer le tarif</button></form>
+        <form method="post" asp-action="ModifierTarifActe"><h3>Changer un tarif</h3>
+            <label>Type d'acte<select class="form-select" name="idType" required>@foreach(var x in Model.TypesActes){<option value="@x.Id">@x.Libelle</option>}</select></label>
+            <label>Nouveau tarif Ar<input class="form-control" type="number" min="0" step="0.01" name="tarif" required /></label>
+            <small>Le tarif est figé sur chaque demande ; les anciennes factures ne changent pas.</small>
+            <button class="btn btn-outline-primary">Modifier</button></form>
+        <form method="post" asp-action="DemanderActe"><h3>Créer une demande</h3>
+            <label>Commune<select class="form-select" name="idCommune">@foreach(var x in Model.Communes){<option value="@x.Id">@x.Libelle</option>}</select></label>
+            <label>Type<select class="form-select" name="idType">@foreach(var x in Model.TypesActes){<option value="@x.Id">@x.Libelle</option>}</select></label>
+            <label>Demandeur<select class="form-select" name="idDemandeur">@foreach(var x in Model.Personnes){<option value="@x.Id">@x.Libelle</option>}</select></label>
+            <label>Personne concernée<select class="form-select" name="idConcerne">@foreach(var x in Model.Personnes){<option value="@x.Id">@x.Libelle</option>}</select></label>
+            <label>Exemplaires<input class="form-control" type="number" min="1" name="exemplaires" value="1" required /></label>
+            <label>Référence de l’événement<input class="form-control" name="referenceEvenement" /></label>
+            <label>Justificatif éventuel<input class="form-control" name="justificatif" /></label>
+            <label>Type de demande CIN éventuel<input class="form-control" name="typeCin" /></label>
+            <label>Remarque<input class="form-control" name="remarque" /></label>
+            <button class="btn btn-primary">Enregistrer sans facturer</button></form>
+    </div>
+    <h3>Liste des demandes — valider, encaisser, délivrer</h3>
+    <div class="table-responsive"><table class="table table-sm align-middle"><thead><tr><th>Référence</th><th>Type</th><th>Demandeur / concerné</th><th>Montant</th><th>Payé / reste</th><th>État</th><th>Action</th></tr></thead><tbody>
+    @foreach(var d in Model.Demandes){<tr><td>@d.Id<br /><small>@d.DateDemande.ToString("dd/MM/yyyy")</small></td><td>@d.Type</td><td>@d.Demandeur<br /><small>@d.Concerne</small></td><td>@d.Montant.ToString("N0",fr) Ar</td>
+        <td>@d.Paye.ToString("N0",fr) / @((d.Montant-d.Paye).ToString("N0",fr)) Ar</td><td>@d.Statut</td><td>
+        @if(d.Statut=="DEMANDEE") {<form method="post" asp-action="ValiderDemande"><input type="hidden" name="idDemande" value="@d.Id" /><button class="btn btn-primary btn-sm">Valider et facturer</button></form>}
+        @if(d.Vente is not null && d.Montant>d.Paye && d.Statut=="VALIDEE") {<form method="post" asp-action="EncaisserDemande" class="commune-payment">
+            <input type="hidden" name="idDemande" value="@d.Id" /><input type="hidden" name="tokenOperation" value="@Guid.NewGuid().ToString("N")" />
+            <select class="form-select form-select-sm" name="idCaisse" required><option value="">Caisse</option>@foreach(var x in Model.Caisses){<option value="@x.Id">@x.Libelle</option>}</select>
+            <select class="form-select form-select-sm" name="idModePaiement" required><option value="">Mode</option>@foreach(var x in Model.ModesPaiement){<option value="@x.Id">@x.Libelle</option>}</select>
+            <input class="form-control form-control-sm" type="number" step="0.01" min="0.01" max="@(d.Montant-d.Paye)" name="montant" value="@(d.Montant-d.Paye)" required />
+            <button class="btn btn-success btn-sm">Encaisser</button></form>}
+        @if(d.Statut=="PAYEE" || (d.Statut=="VALIDEE" && d.Montant==0)) {<form method="post" asp-action="Delivrer"><input type="hidden" name="idDemande" value="@d.Id" /><button class="btn btn-outline-primary btn-sm">Délivrer</button></form>}
+        @if(d.Statut=="DELIVREE") {<a class="btn btn-outline-secondary btn-sm" href="/commune/documents/@d.Id" target="_blank" rel="noopener">Imprimer</a>}
+        </td></tr>}
+    </tbody></table></div>
+</section>
+
+<section id="impots" class="commune-card"><h2>Hetra trano — impôt annuel</h2>
+    <form method="post" asp-action="CreerImposition" class="commune-grid commune-grid-4">
+        <label>Logement<select class="form-select" name="idLogement">@foreach(var x in Model.Logements){<option value="@x.Id">@x.Libelle</option>}</select></label>
+        <label>Redevable<select class="form-select" name="idRedevable">@foreach(var x in Model.Personnes){<option value="@x.Id">@x.Libelle</option>}</select></label>
+        <label>Année<input class="form-control" type="number" min="2000" max="2200" name="annee" value="@Model.Date.Year" required /></label>
+        <label>Montant Ar<input class="form-control" type="number" min="0" step="0.01" name="montant" required /></label>
+        <button class="btn btn-primary">Créer l’exercice</button>
+    </form>
+    <div class="table-responsive"><table class="table table-sm align-middle"><thead><tr><th>Exercice</th><th>Logement</th><th>Redevable</th><th>Annuel</th><th>Payé</th><th>Reste</th><th>Action</th></tr></thead><tbody>
+    @foreach(var i in Model.Impositions){<tr><td>@i.Annee</td><td>@i.Logement</td><td>@i.Redevable</td><td>@i.Montant.ToString("N0",fr) Ar</td><td>@i.Paye.ToString("N0",fr) Ar</td><td>@((i.Montant-i.Paye).ToString("N0",fr)) Ar</td><td>
+        @if(i.Vente is null && i.Statut=="DUE") {<form method="post" asp-action="FacturerImposition"><input type="hidden" name="idImposition" value="@i.Id" /><button class="btn btn-primary btn-sm">Facturer</button></form>}
+        @if(i.Vente is not null && i.Montant>i.Paye) {<form method="post" asp-action="EncaisserImposition" class="commune-payment"><input type="hidden" name="idImposition" value="@i.Id" /><input type="hidden" name="tokenOperation" value="@Guid.NewGuid().ToString("N")" />
+            <select class="form-select form-select-sm" name="idCaisse" required><option value="">Caisse</option>@foreach(var x in Model.Caisses){<option value="@x.Id">@x.Libelle</option>}</select>
+            <select class="form-select form-select-sm" name="idModePaiement" required><option value="">Mode</option>@foreach(var x in Model.ModesPaiement){<option value="@x.Id">@x.Libelle</option>}</select>
+            <input class="form-control form-control-sm" type="number" min="0.01" step="0.01" max="@(i.Montant-i.Paye)" name="montant" value="@(i.Montant-i.Paye)" required /><button class="btn btn-success btn-sm">Encaisser</button></form>}
+        </td></tr>}
+    </tbody></table></div>
+</section>
+
+@section Styles {
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+}
+@section Scripts {
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script>
+    if (window.L) {
+        const map = L.map('carte-saisie').setView([-18.915, 47.525], 13);
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom:19, attribution:'© OpenStreetMap'}).addTo(map);
+        let marqueur;
+        map.on('click', e => {
+            const form = document.getElementById('form-logement');
+            form.elements.namedItem('latitude').value=e.latlng.lat.toFixed(7);
+            form.elements.namedItem('longitude').value=e.latlng.lng.toFixed(7);
+            if (marqueur) marqueur.remove();
+            marqueur=L.marker(e.latlng).addTo(map);
+        });
+    }
+    </script>
+}

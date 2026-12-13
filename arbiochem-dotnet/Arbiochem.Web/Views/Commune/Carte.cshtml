@@ -1,0 +1,34 @@
+@model IReadOnlyList<Arbiochem.Commune.Services.CommuneService.LogementCarte>
+@using System.Text.Json
+@{
+    Layout = "_CommuneLayout";
+    ViewData["Title"] = "Carte des logements";
+    var points = JsonSerializer.Serialize(Model.Select(x => new {
+        id = x.Id, reference = x.Reference, fokontany = x.Fokontany,
+        latitude = x.Latitude, longitude = x.Longitude, occupants = x.Occupants
+    }));
+}
+<div class="commune-heading"><div><h1>Carte des logements</h1><p>@Model.Count logement(s) localisé(s)</p></div><a href="/commune#logements">Retour</a></div>
+<section class="commune-card"><div id="carte-generale" class="commune-map commune-map-large"></div>
+    <p class="small text-muted mt-3">Carte réservée aux utilisateurs authentifiés. Données géographiques fictives de démonstration.</p></section>
+@section Styles { <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" /> }
+@section Scripts {
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+if (window.L) {
+    const points = @Html.Raw(points);
+    const map = L.map('carte-generale').setView([-18.915,47.525],12);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom:19, attribution:'© OpenStreetMap'}).addTo(map);
+    const bounds=[];
+    for (const p of points) {
+        const marker=L.marker([p.latitude,p.longitude]).addTo(map);
+        const box=document.createElement('div');
+        const title=document.createElement('strong'); title.textContent=p.reference+' — '+p.fokontany;
+        const detail=document.createElement('p'); detail.textContent=p.occupants+' occupant(s) à la date sélectionnée';
+        const link=document.createElement('a'); link.href='/commune/logements/'+encodeURIComponent(p.id); link.textContent='Voir la fiche';
+        box.append(title,detail,link); marker.bindPopup(box); bounds.push([p.latitude,p.longitude]);
+    }
+    if (bounds.length) map.fitBounds(bounds,{padding:[30,30]});
+}
+</script>
+}

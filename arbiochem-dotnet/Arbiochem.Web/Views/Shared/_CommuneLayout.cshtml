@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>@ViewData["Title"] — Commune APJ</title>
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/commune.css" asp-append-version="true" />
+    @await RenderSectionAsync("Styles", required: false)
+</head>
+<body class="commune-body">
+    <aside class="commune-rail" aria-label="ERP Arbiochem">
+        <a class="commune-rail-logo" href="http://localhost:8080/arbiochem/pages/module.jsp?but=accueil.jsp">A</a>
+        <a href="http://localhost:8080/arbiochem/pages/module.jsp?but=accueil.jsp"><span>⌂</span><small>ERP</small></a>
+        <a class="active" href="/commune"><span>▦</span><small>Commune</small></a>
+    </aside>
+    <aside class="commune-sidebar">
+        <div class="commune-brand">ARBIOCHEM <small>Commune</small></div>
+        <nav aria-label="Navigation communale">
+            <a href="/commune#tableau">Tableau de bord</a>
+            <a href="/commune#territoire">Communes et fokontany</a>
+            <a href="/commune#logements">Logements</a>
+            <a href="/commune#population">Population</a>
+            <a href="/commune#naissances">Nouveau-nés</a>
+            <a href="/commune#mariages">Mariages et divorces</a>
+            <a href="/commune#deplacements">Déplacements</a>
+            <a href="/commune#etat-civil">Décès</a>
+            <a href="/commune#actes">Demandes et tarifs</a>
+            <a href="/commune#impots">Hetra trano</a>
+            <a href="/commune/carte">Carte</a>
+        </nav>
+    </aside>
+    <div class="commune-workspace">
+        <header class="commune-topbar">
+            <div>Gestion administrative d’une commune malgache <span class="badge text-bg-light">Démonstration académique</span></div>
+            <div class="d-flex align-items-center gap-3">
+                <span>@User.Identity?.Name</span>
+                <a class="btn btn-outline-secondary btn-sm" href="http://localhost:8080/arbiochem/pages/module.jsp?but=accueil.jsp">Retour à l’ERP</a>
+            </div>
+        </header>
+        <main class="commune-main">@RenderBody()</main>
+    </div>
+    <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>
